@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Advanced Deriv Digit Analyzer</title>
+<style>
+
+body{
+background:#0f0f0f;
+color:white;
+font-family:Arial;
+text-align:center;
+}
+
+.container{
+width:90%;
+margin:auto;
+}
+
+.grid{
+display:grid;
+grid-template-columns: repeat(10,1fr);
+gap:8px;
+margin-top:20px;
+}
+
+.box{
+background:#1c1c1c;
+padding:12px;
+border-radius:6px;
+}
+
+.signal{
+margin-top:30px;
+font-size:20px;
+}
+
+</style>
+</head>
+
+<body>
+
+<h2>Advanced Deriv Digit Analyzer</h2>
+
+<div class="container">
+
+<div class="grid" id="digits"></div>
+
+<div class="signal">
+<p id="hot"></p>
+<p id="cold"></p>
+<p id="prediction"></p>
+</div>
+
+</div>
+
+<script>
+
+let digitCount=[0,0,0,0,0,0,0,0,0,0];
+let history=[];
+
+function updateDisplay(){
+
+let html="";
+
+for(let i=0;i<10;i++){
+
+html+=`
+<div class="box">
+Digit ${i}<br>
+${digitCount[i]}
+</div>
+`;
+
+}
+
+document.getElementById("digits").innerHTML=html;
+
+analyzeDigits();
+
+}
+
+function analyzeDigits(){
+
+let max=Math.max(...digitCount);
+let min=Math.min(...digitCount);
+
+let hot=digitCount.indexOf(max);
+let cold=digitCount.indexOf(min);
+
+document.getElementById("hot").innerText="Hot Digit: "+hot;
+document.getElementById("cold").innerText="Cold Digit: "+cold;
+
+let confidence=(max/(history.length||1)*100).toFixed(1);
+
+let signal="Trade DIFFER "+hot;
+
+if(max>15){
+signal="Trade MATCH "+hot;
+}
+
+document.getElementById("prediction").innerText=
+"Signal: "+signal+" | Confidence: "+confidence+"%";
+
+}
+
+const ws=new WebSocket("wss://ws.derivws.com/websockets/v3?app_id=1089");
+
+ws.onopen=function(){
+
+ws.send(JSON.stringify({
+ticks:"R_100"
+}));
+
+};
+
+ws.onmessage=function(msg){
+
+let data=JSON.parse(msg.data);
+
+if(data.tick){
+
+let price=data.tick.quote.toString();
+let lastDigit=Number(price.slice(-1));
+
+digitCount[lastDigit]++;
+
+history.push(lastDigit);
+
+if(history.length>100){
+history.shift();
+}
+
+updateDisplay();
+
+}
+
+};
+
+</script>
+
+</body>
+</html>
